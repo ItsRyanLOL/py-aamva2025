@@ -3,7 +3,7 @@ import pprint
 import unittest
 from unittest import skip
 
-import aamva
+import aamva2025 as aamva
 
 
 # Potential other sources for unit tests: https://github.com/c0shea/IdParser/tree/master/IdParser.Tests
@@ -39,12 +39,12 @@ class Magstripe:
 class BarcodeTestMethods(unittest.TestCase):
 
     def test_aamva_v1(self):
-        parser = aamva.AAMVA()
+        parser = aamva.AAMVA2025()
         data = parser.decode_barcode(PDF417.aamva_v1)
         pprint.pprint(data)
 
     def test_va(self):
-        parser = aamva.AAMVA()
+        parser = aamva.AAMVA2025()
         data = parser.decode_barcode(PDF417.va)
         self.assertEqual(data['document'], '061234567')
         self.assertEqual(data['IIN'], '636000')
@@ -71,7 +71,7 @@ class BarcodeTestMethods(unittest.TestCase):
         pprint.pprint(data)
 
     def test_ga(self):
-        parser = aamva.AAMVA()
+        parser = aamva.AAMVA2025()
         data = parser.decode_barcode(PDF417.ga)
         self.assertEqual(data['document'], '1234509876543210987654321')
         self.assertEqual(data['IIN'], '636055')
@@ -99,7 +99,7 @@ class BarcodeTestMethods(unittest.TestCase):
         pprint.pprint(data)
 
     def test_in(self):
-        parser = aamva.AAMVA()
+        parser = aamva.AAMVA2025()
         data = parser.decode_barcode(PDF417.indiana)
         self.assertEqual(data['document'], '07040602300001')
         self.assertEqual(data['IIN'], '636037')
@@ -129,7 +129,7 @@ class BarcodeTestMethods(unittest.TestCase):
         pprint.pprint(data)
 
     def test_wa(self):
-        parser = aamva.AAMVA()
+        parser = aamva.AAMVA2025()
         data = parser.decode_barcode(PDF417.wa)
         self.assertEqual(data['document'], 'ANASTPM320QDL1102574D1643')
         self.assertEqual(data['IIN'], '636045')
@@ -157,7 +157,7 @@ class BarcodeTestMethods(unittest.TestCase):
         pprint.pprint(data)
 
     def test_wa_edl(self):
-        parser = aamva.AAMVA()
+        parser = aamva.AAMVA2025()
         data = parser.decode_barcode(PDF417.wa_edl)
         self.assertEqual(data['document'], 'OREALDD521DSL1083014J1459')
         self.assertEqual(data['IIN'], '636045')
@@ -185,7 +185,7 @@ class BarcodeTestMethods(unittest.TestCase):
         pprint.pprint(data)
 
     def test_sc(self):
-        parser = aamva.AAMVA()
+        parser = aamva.AAMVA2025()
         data = parser.decode_barcode(PDF417.sc)
         self.assertEqual(data['IIN'], '636005')
         self.assertEqual(data['address'], '1500 PARK ST')
@@ -211,14 +211,14 @@ class BarcodeTestMethods(unittest.TestCase):
 
     @skip
     def test_v10(self):
-        parser = aamva.AAMVA()
+        parser = aamva.AAMVA2025()
         data = parser.decode_barcode(PDF417.v10_id_example)
         pprint.pprint(data)
 
 
 class MagstripeTestMethods(unittest.TestCase):
     def test_tx(self):
-        parser = aamva.AAMVA()
+        parser = aamva.AAMVA2025()
 
         data = parser.decode(Magstripe.tx)
         self.assertEqual(data['first'], 'JOHN')
@@ -229,7 +229,7 @@ class MagstripeTestMethods(unittest.TestCase):
         self.assertEqual(data['expiry'], datetime.date(2015, 8, 31))
 
     def test_fl(self):
-        parser = aamva.AAMVA()
+        parser = aamva.AAMVA2025()
 
         data = parser.decode(Magstripe.fl)
         self.assertEqual(data['first'], 'JOHN')
@@ -240,7 +240,7 @@ class MagstripeTestMethods(unittest.TestCase):
         self.assertEqual(data['expiry'], datetime.date(2021, 1, 31))
 
     def test_fl2(self):
-        parser = aamva.AAMVA()
+        parser = aamva.AAMVA2025()
 
         data = parser.decode(Magstripe.fl2)
         self.assertEqual(data['first'], 'ROMAN')

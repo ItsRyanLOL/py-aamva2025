@@ -45,6 +45,8 @@
 
 import datetime
 
+from .cac import CACReadError, decode_cac_barcode, is_cac_barcode
+
 debug = True
 
 if debug:
@@ -205,7 +207,7 @@ class AAMVA2025:
                 # ~ return self.decode_barcode(data)
                 try:
                     return self.decode_barcode(data)
-                except (IndexError, AssertionError, ReadError) as e:
+                except (IndexError, AssertionError, ReadError, CACReadError) as e:
                     log(e)
                     raise ReadError("Unable to decode as barcode")
 
@@ -324,6 +326,13 @@ class AAMVA2025:
         }
 
     def decode_barcode(self, data):
+        # DoD CAC PDF417 barcodes have no AAMVA header; detect them first.
+        if is_cac_barcode(data):
+            try:
+                return decode_cac_barcode(data)
+            except CACReadError as e:
+                raise ReadError(str(e))
+
         # header
         segterm = PDF_SEGTERM
 

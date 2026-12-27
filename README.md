@@ -22,6 +22,21 @@ writing,  [S.B. No. 1445 applies to the state of Texas](http://www.legis.state.t
 .
 
 
+## DoD CAC barcodes ##
+
+DoD Common Access Card (CAC) PDF417 barcodes are decoded automatically by
+AAMVA2025().decode_barcode() and AAMVA2025().decode(). Supported barcode
+versions are 1 (88 characters), N (89 characters) and M (99 characters).
+Trailing scanner terminators such as two dollar signs followed by CR are ignored.
+
+The result uses the same core keys as driver's licenses (first, middle, last,
+dob, issued, expiry) with card_type set to CAC, plus expires (same value as
+expiry), edipi, rank, pay_plan, pay_grade, barcode_version and other CAC
+fields. Dates are datetime.date objects.
+
+aamva2025.is_cac_barcode(raw) reports whether a scan is a CAC barcode, and
+aamva2025.decode_cac_barcode(raw) decodes one directly.
+
 ## License ##
 This program is free software; you can redistribute it and/or modify
 it under the terms of the GNU General Public License as published by
