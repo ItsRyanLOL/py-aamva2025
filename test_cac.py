@@ -46,13 +46,14 @@ ISSUED = datetime.date(2024, 3, 1)
 EXPIRES = datetime.date(2028, 3, 1)
 
 
-def make_v1(first="JANE", last="DOE", dob=None):
+def make_v1(first="JANE", last="DOE", dob=None, category="A", branch="A",
+            pay_plan="ME", grade="05"):
     dob = b32_date(DOB) if dob is None else dob
     return (
         "1" + b32(PDI, 6) + "S" + b32(EDIPI, 7)
         + pad(first, 20) + pad(last, 26)
-        + dob + "A" + "A" + "01"
-        + pad("SGT", 6) + "ME" + "05"
+        + dob + category + branch + "01"
+        + pad("SGT", 6) + pay_plan + grade
         + b32_date(ISSUED) + b32_date(EXPIRES) + "7"
     )
 
@@ -62,15 +63,16 @@ def make_vn(middle="Q", **kwargs):
 
 
 def make_vm(first="JOHN", middle="A", last="SAMPLE", dob=None,
-            issued=None, expires=None):
+            issued=None, expires=None, category="A", branch="C",
+            pay_plan="ME", grade=None):
     dob = b32_date(DOB) if dob is None else dob
     issued = b32_date(ISSUED) if issued is None else issued
     expires = b32_date(EXPIRES) if expires is None else expires
     return (
         "M" + b32(PDI, 6) + "S" + b32(EDIPI, 7) + "0"
         + pad(first, 20) + middle + pad(last, 26)
-        + dob + pad("US", 3) + "AC" + "00"
-        + pad("PO3", 6) + "ME" + pad("4", 2) + "0"
+        + dob + pad("US", 3) + category + branch + "00"
+        + pad("PO3", 6) + pay_plan + (pad("4", 2) if grade is None else grade) + "0"
         + issued + expires + "AB12CD"
     )
 
@@ -100,9 +102,10 @@ class Version1Tests(CACTestMixin, unittest.TestCase):
         self.assertEqual(data["last"], "DOE")
         self.assertEqual(data["rank"], "SGT")
         self.assertEqual(data["pay_plan"], "ME")
-        self.assertEqual(data["pay_grade"], "05")
+        self.assertEqual(data["pay_grade"], "E5")
         self.assertEqual(data["category_code"], "A")
         self.assertEqual(data["branch_code"], "A")
+        self.assertEqual(data["branch"], "USA")
         self.assertEqual(data["entitlement_code"], "01")
         self.assertEqual(data["card_instance"], "7")
 
@@ -141,12 +144,14 @@ class VersionMTests(CACTestMixin, unittest.TestCase):
         self.assertEqual(data["first"], "JOHN")
         self.assertEqual(data["middle"], "A")
         self.assertEqual(data["last"], "SAMPLE")
-        self.assertEqual(data["branch_code"], "US")
-        self.assertEqual(data["category_code"], "AC")
+        self.assertEqual(data["country_code"], "US")
+        self.assertEqual(data["category_code"], "A")
+        self.assertEqual(data["branch_code"], "C")
+        self.assertEqual(data["branch"], "USCG")
         self.assertEqual(data["entitlement_code"], "00")
         self.assertEqual(data["rank"], "PO3")
         self.assertEqual(data["pay_plan"], "ME")
-        self.assertEqual(data["pay_grade"], "4")
+        self.assertEqual(data["pay_grade"], "E4")
         self.assertEqual(data["person_type"], "0")
         self.assertEqual(data["card_instance"], "AB12CD")
 
@@ -191,6 +196,58 @@ class VersionMTests(CACTestMixin, unittest.TestCase):
         bad = raw[:8] + "!!!!!!!" + raw[15:]
         with self.assertRaises(CACReadError):
             decode_cac_barcode(bad)
+
+
+class BranchAndPayGradeTests(unittest.TestCase):
+    """Branch names and pay grade formatting, all synthetic cards."""
+
+    BRANCHES = {
+        "A": "USA", "C": "USCG", "D": "DoD", "F": "USAF", "H": "USPHS",
+        "M": "USMC", "N": "USN", "O": "NOAA", "S": "USSF",
+        "1": "Foreign Army", "2": "Foreign Navy", "3": "Foreign Marine Corps",
+        "4": "Foreign Air Force", "X": "Other",
+    }
+
+    def test_branch_names_all_versions(self):
+        for code, name in self.BRANCHES.items():
+            for raw in (make_v1(branch=code), make_vn(branch=code), make_vm(branch=code)):
+                data = decode_cac_barcode(raw)
+                self.assertEqual(data["branch_code"], code, raw[0])
+                self.assertEqual(data["branch"], name, raw[0])
+
+    def test_unknown_branch_falls_back_to_code(self):
+        data = decode_cac_barcode(make_vm(branch="Z"))
+        self.assertEqual(data["branch_code"], "Z")
+        self.assertEqual(data["branch"], "Z")
+
+    def test_military_pay_grades(self):
+        cases = (("ME", "04", "E4"), ("ME", "4 ", "E4"), ("MO", "03", "O3"),
+                 ("MW", "2 ", "W2"), ("ME", "10", "E10"))
+        for plan, grade, expected in cases:
+            for raw in (make_v1(pay_plan=plan, grade=grade),
+                        make_vn(pay_plan=plan, grade=grade),
+                        make_vm(pay_plan=plan, grade=grade)):
+                data = decode_cac_barcode(raw)
+                self.assertEqual(data["pay_plan"], plan)
+                self.assertEqual(data["pay_grade"], expected, (raw[0], plan, grade))
+
+    def test_civilian_pay_grade(self):
+        for raw in (make_v1(pay_plan="GS", grade="12"), make_vm(pay_plan="GS", grade="12")):
+            data = decode_cac_barcode(raw)
+            self.assertEqual(data["pay_plan"], "GS")
+            self.assertEqual(data["pay_grade"], "GS-12")
+
+    def test_blank_pay_grade(self):
+        data = decode_cac_barcode(make_vm(pay_plan="  ", grade="  "))
+        self.assertEqual(data["pay_grade"], "")
+
+    def test_version_m_category_is_one_character(self):
+        for category in ("A", "R", "C", "V"):
+            data = decode_cac_barcode(make_vm(category=category, branch="N"))
+            self.assertEqual(data["category_code"], category)
+            self.assertEqual(data["branch_code"], "N")
+            self.assertEqual(data["branch"], "USN")
+            self.assertEqual(data["country_code"], "US")
 
 
 class DetectionTests(unittest.TestCase):

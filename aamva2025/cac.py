@@ -5,8 +5,9 @@
 # Field layouts for barcode versions "1" (88 characters) and "N" (89
 # characters) follow the DoD ID Card Bar Code Software Development Kit,
 # Volume I, Data Formats and Content, v7.5.0 (September 2012), Tables 3
-# and 4.  Barcode version "M" (99 characters) is a newer layout; its
-# offsets were confirmed against a real Version "M" scan.
+# and 4.  Barcode version "M" (99 characters) is a newer layout; the
+# country, personnel category, branch, rank and pay plan / grade fields
+# use the same codes as versions "1" and "N" (Appendix C).
 
 import datetime
 
@@ -90,6 +91,50 @@ def _base32_to_date(value, field):
         raise CACReadError("CAC %s field is out of range" % field)
 
 
+# DoD Bar Code SDK Appendix C, Table 26: branch of service codes.
+CAC_BRANCH_NAMES = {
+    "A": "USA",
+    "C": "USCG",
+    "D": "DoD",
+    "F": "USAF",
+    "H": "USPHS",
+    "M": "USMC",
+    "N": "USN",
+    "O": "NOAA",
+    "S": "USSF",
+    "1": "Foreign Army",
+    "2": "Foreign Navy",
+    "3": "Foreign Marine Corps",
+    "4": "Foreign Air Force",
+    "X": "Other",
+}
+
+# Military pay plans: enlisted, officer and warrant officer.
+CAC_MILITARY_PAY_PLANS = ("ME", "MO", "MW")
+
+
+def branch_name(branch_code):
+    """Human-readable branch for a DoD branch code (the code itself if unknown)."""
+    code = (branch_code or "").strip().upper()
+    return CAC_BRANCH_NAMES.get(code, code)
+
+
+def format_pay_grade(pay_plan, grade):
+    """
+    Combine a pay plan and grade into a readable pay grade.
+
+    Military plans give "E4", "O3", "W2"; other plans give "GS-12".
+    Without a pay plan the raw grade is returned.
+    """
+    plan = (pay_plan or "").strip().upper()
+    grade = (grade or "").strip().upper()
+    if plan in CAC_MILITARY_PAY_PLANS and grade:
+        return plan[1] + (grade.lstrip("0") or grade)
+    if plan and grade:
+        return "%s-%s" % (plan, grade)
+    return grade
+
+
 def _text(value):
     return value.strip()
 
@@ -142,12 +187,13 @@ def _decode_cac_1_or_n(d):
         "pdi": _base32_to_int(d[1:7], "person designator identifier"),
         "designator_type": d[7:8],
         "edipi": _base32_to_int(d[8:15], "EDIPI"),
-        "category_code": _text(d[65:66]),
-        "branch_code": _text(d[66:67]),
+        "category_code": _text(d[65:66]).upper(),
+        "branch_code": _text(d[66:67]).upper(),
+        "branch": branch_name(d[66:67]),
         "entitlement_code": _text(d[67:69]),
         "rank": _text(d[69:75]),
-        "pay_plan": _text(d[75:77]),
-        "pay_grade": _text(d[77:79]),
+        "pay_plan": _text(d[75:77]).upper(),
+        "pay_grade": format_pay_grade(d[75:77], d[77:79]),
         "card_instance": _text(d[87:88]),
     }
 
@@ -162,18 +208,24 @@ def _decode_cac_m(d):
     identifier is longer::
 
         [0:1]    barcode version "M"        [63:67]  date of birth
-        [1:7]    PDI (base 32)              [67:70]  branch code
-        [7:8]    person designator type     [70:72]  personnel category code
-        [8:15]   EDIPI (base 32)            [72:74]  entitlement condition
-        [15:16]  additional identifier      [74:80]  rank
-        [16:36]  first name                 [80:82]  pay plan code
-        [36:37]  middle initial             [82:84]  pay plan grade code
-        [37:63]  last name                  [84:85]  additional code
+        [1:7]    PDI (base 32)              [67:70]  country code
+        [7:8]    person designator type     [70:71]  personnel category code
+        [8:15]   EDIPI (base 32)            [71:72]  branch of service code
+        [15:16]  additional identifier      [72:74]  entitlement condition
+        [16:36]  first name                 [74:80]  rank
+        [36:37]  middle initial             [80:82]  pay plan code
+        [37:63]  last name                  [82:84]  pay plan grade code
+                                            [84:85]  additional code
                                             [85:89]  card issue date
                                             [89:93]  card expiration date
                                             [93:99]  card instance identifier
+
+    The personnel category and branch codes are the same one-character
+    codes used by versions "1" and "N".
     """
     expiry = _base32_to_date(d[89:93], "expiration date")
+    branch_code = _text(d[71:72]).upper()
+    pay_plan = _text(d[80:82]).upper()
     return {
         "first": _text(d[16:36]),
         "middle": _text(d[36:37]),
@@ -188,11 +240,13 @@ def _decode_cac_m(d):
         "designator_type": d[7:8],
         "edipi": _base32_to_int(d[8:15], "EDIPI"),
         "person_type": _text(d[15:16]),
-        "branch_code": _text(d[67:70]),
-        "category_code": _text(d[70:72]),
+        "country_code": _text(d[67:70]).upper(),
+        "category_code": _text(d[70:71]).upper(),
+        "branch_code": branch_code,
+        "branch": branch_name(branch_code),
         "entitlement_code": _text(d[72:74]),
         "rank": _text(d[74:80]),
-        "pay_plan": _text(d[80:82]),
-        "pay_grade": _text(d[82:84]),
+        "pay_plan": pay_plan,
+        "pay_grade": format_pay_grade(pay_plan, d[82:84]),
         "card_instance": _text(d[93:99]),
     }
